@@ -1,0 +1,1415 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>نظام تسجيل الحضور والانصراف</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+:root{
+  --bg:#f5f7fb;
+  --surface:#ffffff;
+  --surface-2:#f8fafc;
+  --border:#e5e9f0;
+  --border-strong:#d1d9e6;
+  --primary:#2563eb;
+  --primary-hover:#1d4ed8;
+  --primary-light:#eff6ff;
+  --success:#10b981;
+  --success-light:#d1fae5;
+  --warning:#f59e0b;
+  --warning-light:#fef3c7;
+  --danger:#ef4444;
+  --danger-light:#fee2e2;
+  --text:#1e293b;
+  --text-muted:#64748b;
+  --text-light:#94a3b8;
+  --shadow-sm:0 1px 2px rgba(0,0,0,.04);
+  --shadow:0 1px 3px rgba(0,0,0,.06),0 1px 2px rgba(0,0,0,.04);
+  --shadow-md:0 4px 6px -1px rgba(0,0,0,.07),0 2px 4px -2px rgba(0,0,0,.05);
+  --shadow-lg:0 10px 15px -3px rgba(0,0,0,.08),0 4px 6px -4px rgba(0,0,0,.05);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{
+  font-family:'IBM Plex Sans Arabic',system-ui,-apple-system,sans-serif;
+  background:var(--bg);
+  color:var(--text);
+  min-height:100vh;
+  font-size:14px;
+  line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+}
+
+.app{display:flex;min-height:100vh}
+
+.sidebar{
+  width:260px;background:var(--surface);border-left:1px solid var(--border);
+  display:flex;flex-direction:column;padding:24px 16px;
+  position:fixed;top:0;right:0;bottom:0;z-index:50;
+  transition:transform .3s;
+}
+.sidebar-brand{
+  display:flex;align-items:center;gap:12px;padding:0 8px 24px;
+  border-bottom:1px solid var(--border);margin-bottom:16px;
+}
+.brand-icon{
+  width:40px;height:40px;border-radius:10px;background:var(--primary);
+  color:#fff;display:grid;place-items:center;flex-shrink:0;
+}
+.brand-text h1{font-size:15px;font-weight:700;color:var(--text)}
+.brand-text p{font-size:11px;color:var(--text-muted)}
+
+.nav{display:flex;flex-direction:column;gap:2px;flex:1}
+.nav-item{
+  display:flex;align-items:center;gap:12px;padding:11px 14px;
+  border-radius:10px;color:var(--text-muted);cursor:pointer;
+  text-decoration:none;font-weight:500;font-size:14px;
+  transition:all .15s;border:none;background:none;text-align:right;width:100%;
+  font-family:inherit;
+}
+.nav-item:hover{background:var(--surface-2);color:var(--text)}
+.nav-item.active{background:var(--primary-light);color:var(--primary);font-weight:600}
+.nav-item svg{width:20px;height:20px;flex-shrink:0}
+
+.sidebar-footer{padding-top:16px;border-top:1px solid var(--border)}
+
+.main{flex:1;margin-right:260px;display:flex;flex-direction:column;min-width:0}
+
+.topbar{
+  background:var(--surface);border-bottom:1px solid var(--border);
+  padding:16px 28px;display:flex;align-items:center;justify-content:space-between;
+  position:sticky;top:0;z-index:40;
+}
+.topbar-right{display:flex;align-items:center;gap:14px}
+.menu-btn{
+  display:none;width:38px;height:38px;border-radius:8px;
+  border:1px solid var(--border);background:var(--surface);cursor:pointer;
+  align-items:center;justify-content:center;
+}
+.page-title{font-size:18px;font-weight:700}
+
+.user-chip{
+  display:flex;align-items:center;gap:10px;padding:6px 14px 6px 6px;
+  background:var(--surface-2);border:1px solid var(--border);border-radius:30px;
+}
+.avatar{
+  width:34px;height:34px;border-radius:50%;background:var(--primary);
+  color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px;
+}
+.user-chip-info{display:flex;flex-direction:column;line-height:1.3}
+.user-chip-info .name{font-size:13px;font-weight:600}
+.user-chip-info .email{font-size:11px;color:var(--text-muted)}
+
+.content{padding:28px;flex:1;max-width:1400px;width:100%;margin:0 auto}
+.page{display:none}
+.page.active{display:block;animation:fadeIn .25s}
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+.stats{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+  gap:16px;margin-bottom:24px;
+}
+.stat{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:14px;padding:18px 20px;display:flex;align-items:center;gap:14px;
+  box-shadow:var(--shadow-sm);
+}
+.stat-icon{
+  width:46px;height:46px;border-radius:11px;
+  display:grid;place-items:center;flex-shrink:0;
+}
+.stat-icon svg{width:22px;height:22px}
+.stat-icon.blue{background:var(--primary-light);color:var(--primary)}
+.stat-icon.green{background:var(--success-light);color:var(--success)}
+.stat-icon.amber{background:var(--warning-light);color:var(--warning)}
+.stat-icon.gray{background:#f1f5f9;color:var(--text-muted)}
+.stat-label{font-size:12px;color:var(--text-muted);margin-bottom:2px}
+.stat-value{font-size:18px;font-weight:700;color:var(--text)}
+.stat-value.success{color:var(--success)}
+.stat-value.warning{color:var(--warning)}
+.stat-value.danger{color:var(--danger)}
+.stat-value.muted{color:var(--text-muted)}
+
+.card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:14px;padding:24px;margin-bottom:20px;box-shadow:var(--shadow-sm);
+}
+.card-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:10px}
+.card-title{font-size:16px;font-weight:700}
+.card-subtitle{font-size:12px;color:var(--text-muted);margin-top:2px}
+
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  padding:11px 22px;border-radius:10px;border:none;font-family:inherit;
+  font-size:14px;font-weight:600;cursor:pointer;transition:all .15s;
+  text-decoration:none;
+}
+.btn-primary{background:var(--primary);color:#fff}
+.btn-primary:hover:not(:disabled){background:var(--primary-hover)}
+.btn-success{background:var(--success);color:#fff}
+.btn-success:hover:not(:disabled){background:#059669}
+.btn-warning{background:var(--warning);color:#fff}
+.btn-warning:hover:not(:disabled){background:#d97706}
+.btn-danger{background:var(--danger);color:#fff}
+.btn-danger:hover:not(:disabled){background:#dc2626}
+.btn-ghost{background:var(--surface-2);color:var(--text);border:1px solid var(--border)}
+.btn-ghost:hover{background:#f1f5f9}
+.btn-block{width:100%}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn-sm{padding:7px 14px;font-size:12px;border-radius:8px}
+
+.field{margin-bottom:16px}
+.field-label{
+  display:block;font-size:13px;font-weight:500;color:var(--text);margin-bottom:7px;
+}
+.field-input,.field-textarea,.field-select{
+  width:100%;padding:11px 14px;background:var(--surface);
+  border:1px solid var(--border-strong);border-radius:10px;
+  color:var(--text);font-family:inherit;font-size:14px;transition:all .15s;
+}
+.field-input:focus,.field-textarea:focus,.field-select:focus{
+  outline:none;border-color:var(--primary);
+  box-shadow:0 0 0 3px rgba(37,99,235,.12);
+}
+.field-textarea{resize:vertical;min-height:80px}
+.field-hint{font-size:12px;color:var(--text-muted);margin-top:6px}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:640px){.field-row{grid-template-columns:1fr}}
+
+.table-wrap{overflow-x:auto;border-radius:10px;border:1px solid var(--border)}
+table{width:100%;border-collapse:collapse}
+th,td{padding:12px 16px;text-align:right;font-size:13px}
+th{
+  background:var(--surface-2);font-weight:600;color:var(--text-muted);
+  border-bottom:1px solid var(--border);font-size:12px;
+  letter-spacing:.3px;
+}
+td{border-bottom:1px solid var(--border)}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:var(--surface-2)}
+.empty-row td{text-align:center;padding:40px;color:var(--text-muted)}
+
+.badge{
+  display:inline-flex;align-items:center;gap:5px;padding:4px 10px;
+  border-radius:30px;font-size:11px;font-weight:600;
+}
+.badge-success{background:var(--success-light);color:#047857}
+.badge-warning{background:var(--warning-light);color:#92400e}
+.badge-danger{background:var(--danger-light);color:#991b1b}
+.badge-info{background:var(--primary-light);color:#1d4ed8}
+.badge-gray{background:#f1f5f9;color:#475569}
+
+.status-grid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));
+  gap:12px;margin-bottom:20px;
+}
+.status-card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:12px;padding:14px;display:flex;align-items:center;gap:12px;
+}
+.status-dot{width:10px;height:10px;border-radius:50%;background:var(--text-light);flex-shrink:0}
+.status-card.ok .status-dot{background:var(--success);box-shadow:0 0 0 4px rgba(16,185,129,.15)}
+.status-card.warn .status-dot{background:var(--warning);box-shadow:0 0 0 4px rgba(245,158,11,.15)}
+.status-card.err .status-dot{background:var(--danger);box-shadow:0 0 0 4px rgba(239,68,68,.15)}
+.status-label{font-size:11px;color:var(--text-muted);margin-bottom:2px;font-weight:500}
+.status-value{font-size:13px;font-weight:600}
+
+.camera-wrap{
+  position:relative;width:100%;max-width:340px;margin:0 auto 16px;
+  aspect-ratio:1;border-radius:50%;overflow:hidden;
+  background:#000;border:4px solid var(--border);
+  transition:border-color .3s;
+}
+.camera-wrap.detected{border-color:var(--success)}
+.camera-wrap video{
+  width:100%;height:100%;object-fit:cover;display:block;
+  transform:scaleX(-1);
+}
+.camera-status{
+  text-align:center;font-size:13px;color:var(--text-muted);
+  display:flex;align-items:center;justify-content:center;gap:8px;
+}
+.cam-spinner{
+  width:14px;height:14px;border:2px solid var(--border-strong);
+  border-top-color:var(--primary);border-radius:50%;
+  animation:spin .8s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.actions-grid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));
+  gap:12px;margin-top:18px;
+}
+.action-btn{
+  display:flex;flex-direction:column;align-items:center;gap:10px;
+  padding:20px 16px;border-radius:14px;border:1px solid var(--border);
+  background:var(--surface);color:var(--text);cursor:pointer;
+  transition:all .15s;font-family:inherit;font-weight:600;font-size:14px;
+}
+.action-btn:hover:not(:disabled){
+  border-color:var(--primary);background:var(--primary-light);
+  transform:translateY(-2px);box-shadow:var(--shadow-md);
+}
+.action-btn:disabled{opacity:.5;cursor:not-allowed}
+.action-btn-icon{
+  width:50px;height:50px;border-radius:50%;
+  display:grid;place-items:center;
+}
+.action-btn-icon svg{width:24px;height:24px}
+.action-btn.check-in .action-btn-icon{background:var(--success-light);color:var(--success)}
+.action-btn.break-start .action-btn-icon{background:var(--warning-light);color:var(--warning)}
+.action-btn.break-end .action-btn-icon{background:var(--primary-light);color:var(--primary)}
+.action-btn.check-out .action-btn-icon{background:var(--danger-light);color:var(--danger)}
+
+.toast-wrap{position:fixed;top:20px;left:50%;transform:translateX(-50%);z-index:9999;pointer-events:none}
+.toast{
+  background:var(--surface);border:1px solid var(--border);
+  padding:14px 18px;border-radius:12px;
+  box-shadow:var(--shadow-lg);
+  display:flex;align-items:center;gap:10px;margin-bottom:8px;
+  min-width:300px;max-width:90vw;pointer-events:all;
+  animation:slideDown .25s;
+}
+.toast.success{border-right:4px solid var(--success)}
+.toast.error{border-right:4px solid var(--danger)}
+.toast.warn{border-right:4px solid var(--warning)}
+.toast-icon{
+  width:28px;height:28px;border-radius:50%;flex-shrink:0;
+  display:grid;place-items:center;
+}
+.toast.success .toast-icon{background:var(--success-light);color:var(--success)}
+.toast.error .toast-icon{background:var(--danger-light);color:var(--danger)}
+.toast.warn .toast-icon{background:var(--warning-light);color:var(--warning)}
+.toast-msg{font-size:13px;font-weight:500}
+@keyframes slideDown{from{transform:translateY(-30px);opacity:0}to{transform:translateY(0);opacity:1}}
+
+.modal-bg{
+  position:fixed;inset:0;background:rgba(15,23,42,.5);backdrop-filter:blur(4px);
+  display:none;align-items:center;justify-content:center;z-index:100;padding:20px;
+}
+.modal-bg.show{display:flex}
+.modal{
+  background:var(--surface);border-radius:16px;
+  padding:28px;max-width:520px;width:100%;max-height:90vh;overflow-y:auto;
+  box-shadow:var(--shadow-lg);animation:slideUp .25s;
+}
+@keyframes slideUp{from{transform:translateY(20px);opacity:0}to{transform:translateY(0);opacity:1}}
+.modal-title{font-size:18px;font-weight:700;margin-bottom:6px}
+.modal-subtitle{font-size:13px;color:var(--text-muted);margin-bottom:20px}
+
+.auth{
+  display:flex;align-items:center;justify-content:center;
+  min-height:100vh;padding:20px;background:var(--bg);
+}
+.auth-card{
+  background:var(--surface);border-radius:18px;padding:36px;
+  max-width:420px;width:100%;box-shadow:var(--shadow-md);
+}
+.auth-icon{
+  width:64px;height:64px;border-radius:16px;background:var(--primary);
+  color:#fff;display:grid;place-items:center;margin:0 auto 18px;
+}
+.auth-title{text-align:center;font-size:22px;font-weight:700;margin-bottom:6px}
+.auth-subtitle{text-align:center;color:var(--text-muted);font-size:14px;margin-bottom:28px}
+
+.hint-box{
+  background:var(--primary-light);border:1px solid rgba(37,99,235,.2);
+  border-radius:10px;padding:12px 14px;font-size:13px;color:#1e40af;
+  margin-bottom:16px;display:flex;gap:10px;align-items:flex-start;
+}
+.hint-box.warn{background:var(--warning-light);border-color:rgba(245,158,11,.3);color:#92400e}
+.hint-box svg{flex-shrink:0;margin-top:2px}
+
+.tabs{display:flex;gap:4px;background:var(--surface-2);padding:4px;border-radius:10px;margin-bottom:20px;flex-wrap:wrap}
+.tab{
+  flex:1;min-width:100px;padding:9px 14px;border:none;background:transparent;
+  color:var(--text-muted);border-radius:7px;cursor:pointer;
+  font-family:inherit;font-weight:600;font-size:13px;transition:all .15s;
+}
+.tab.active{background:var(--surface);color:var(--primary);box-shadow:var(--shadow-sm)}
+.tab-panel{display:none}
+.tab-panel.active{display:block}
+
+@media(max-width:1024px){
+  .sidebar{transform:translateX(100%);box-shadow:var(--shadow-lg)}
+  .sidebar.open{transform:translateX(0)}
+  .main{margin-right:0}
+  .menu-btn{display:grid}
+}
+@media(max-width:640px){
+  .content{padding:18px}
+  .topbar{padding:14px 18px}
+  .card{padding:18px}
+  .user-chip-info{display:none}
+}
+
+.divider{height:1px;background:var(--border);margin:18px 0}
+.text-center{text-align:center}
+.mb-0{margin-bottom:0}
+.mt-2{margin-top:14px}
+.flex-gap{display:flex;gap:10px;flex-wrap:wrap}
+.link{color:var(--primary);text-decoration:none;font-weight:500;cursor:pointer}
+.link:hover{text-decoration:underline}
+.muted{color:var(--text-muted)}
+.text-sm{font-size:12px}
+
+.overlay-mask{
+  position:fixed;inset:0;background:rgba(0,0,0,.3);z-index:45;display:none;
+}
+.overlay-mask.show{display:block}
+</style>
+</head>
+<body>
+
+<!-- AUTH SCREEN -->
+<div id="authScreen" class="auth" style="display:none">
+  <div class="auth-card">
+    <div class="auth-icon">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7v10c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V7l-10-5z"/><polyline points="9 12 11 14 15 10"/></svg>
+    </div>
+    <h2 class="auth-title">إنشاء حساب جديد</h2>
+    <p class="auth-subtitle">سجّل بياناتك للبدء في تتبع الحضور والانصراف</p>
+
+    <div class="field">
+      <label class="field-label">الاسم الكامل</label>
+      <input id="regName" class="field-input" type="text" placeholder="مثال: أحمد محمد">
+    </div>
+    <div class="field">
+      <label class="field-label">البريد الإلكتروني</label>
+      <input id="regEmail" class="field-input" type="email" placeholder="name@example.com" dir="ltr">
+    </div>
+    <button class="btn btn-primary btn-block" id="btnRegister">إنشاء الحساب</button>
+    <p class="text-center muted text-sm mt-2">كل جهاز يُربط بمستخدم واحد فقط</p>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div id="appScreen" class="app" style="display:none">
+
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-brand">
+      <div class="brand-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      </div>
+      <div class="brand-text">
+        <h1>نظام الحضور</h1>
+        <p>تسجيل الدوام اليومي</p>
+      </div>
+    </div>
+
+    <nav class="nav">
+      <button class="nav-item active" data-page="home">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        الرئيسية
+      </button>
+      <button class="nav-item" data-page="records">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        سجل الحضور
+      </button>
+      <button class="nav-item" data-page="export">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        تصدير البيانات
+      </button>
+      <button class="nav-item" data-page="settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        الإعدادات
+      </button>
+    </nav>
+
+    <div class="sidebar-footer">
+      <button class="nav-item" id="btnLogout">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        تسجيل خروج
+      </button>
+    </div>
+  </aside>
+
+  <div class="overlay-mask" id="overlayMask"></div>
+
+  <main class="main">
+    <div class="topbar">
+      <div class="topbar-right">
+        <button class="menu-btn" id="btnMenu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <h2 class="page-title" id="pageTitle">الرئيسية</h2>
+      </div>
+      <div class="user-chip">
+        <div class="user-chip-info">
+          <span class="name" id="userName">—</span>
+          <span class="email" id="userEmail">—</span>
+        </div>
+        <div class="avatar" id="userAvatar">؟</div>
+      </div>
+    </div>
+
+    <div class="content">
+
+      <!-- HOME PAGE -->
+      <div class="page active" data-page="home">
+
+        <div class="status-grid">
+          <div class="status-card" id="stCam"><div class="status-dot"></div><div><div class="status-label">الكاميرا</div><div class="status-value">في الانتظار</div></div></div>
+          <div class="status-card" id="stLoc"><div class="status-dot"></div><div><div class="status-label">الموقع</div><div class="status-value">في الانتظار</div></div></div>
+          <div class="status-card" id="stModel"><div class="status-dot"></div><div><div class="status-label">كاشف الوجه</div><div class="status-value">جارٍ التحميل…</div></div></div>
+          <div class="status-card ok" id="stDate"><div class="status-dot"></div><div><div class="status-label">التاريخ</div><div class="status-value" id="todayDate">—</div></div></div>
+        </div>
+
+        <div class="stats">
+          <div class="stat">
+            <div class="stat-icon green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></div>
+            <div>
+              <div class="stat-label">تسجيل الحضور</div>
+              <div class="stat-value success" id="sCheckIn">—</div>
+            </div>
+          </div>
+          <div class="stat">
+            <div class="stat-icon blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div>
+            <div>
+              <div class="stat-label">آخر تسجيل</div>
+              <div class="stat-value" id="sLastStatus">—</div>
+            </div>
+          </div>
+          <div class="stat">
+            <div class="stat-icon amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/></svg></div>
+            <div>
+              <div class="stat-label">مدة الاستئذان</div>
+              <div class="stat-value warning" id="sBreak">0د</div>
+            </div>
+          </div>
+          <div class="stat">
+            <div class="stat-icon gray"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div>
+            <div>
+              <div class="stat-label">مدة العمل اليوم</div>
+              <div class="stat-value" id="sWork">0د</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">تسجيل العملية</div>
+              <div class="card-subtitle">يرجى النظر إلى الكاميرا والتأكد من وجودك داخل نطاق العمل</div>
+            </div>
+          </div>
+
+          <div class="camera-wrap" id="camWrap">
+            <video id="video" autoplay muted playsinline></video>
+          </div>
+          <div class="camera-status" id="camStatus">
+            <span class="cam-spinner"></span>
+            <span>جارٍ التحقق من الوجه…</span>
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="field">
+            <label class="field-label">نوع العمل اليوم (اختياري)</label>
+            <textarea id="workType" class="field-textarea" placeholder="مثال: إعداد تقرير المبيعات ومتابعة العملاء"></textarea>
+          </div>
+
+          <div class="actions-grid">
+            <button class="action-btn check-in" id="btnCheckIn">
+              <div class="action-btn-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg></div>
+              تسجيل حضور
+            </button>
+            <button class="action-btn break-start" id="btnBreakStart">
+              <div class="action-btn-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg></div>
+              بدء استئذان
+            </button>
+            <button class="action-btn break-end" id="btnBreakEnd">
+              <div class="action-btn-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg></div>
+              إنهاء استئذان
+            </button>
+            <button class="action-btn check-out" id="btnCheckOut">
+              <div class="action-btn-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></div>
+              تسجيل انصراف
+            </button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">سجل اليوم</div>
+              <div class="card-subtitle">العمليات المسجلة في يومك الحالي</div>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>نوع العملية</th><th>الوقت</th><th>التفاصيل</th></tr>
+              </thead>
+              <tbody id="todayLogBody">
+                <tr class="empty-row"><td colspan="3">لا توجد عمليات اليوم</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- RECORDS PAGE -->
+      <div class="page" data-page="records">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">سجل الحضور</div>
+              <div class="card-subtitle">جميع أيام العمل المسجلة</div>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>التاريخ</th>
+                  <th>الحضور</th>
+                  <th>الانصراف</th>
+                  <th>الاستئذان</th>
+                  <th>مدة العمل</th>
+                  <th>نوع العمل</th>
+                  <th>الحالة</th>
+                </tr>
+              </thead>
+              <tbody id="recordsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- EXPORT PAGE -->
+      <div class="page" data-page="export">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">تصدير البيانات</div>
+              <div class="card-subtitle">تنزيل سجلات الحضور بصيغة Excel أو CSV</div>
+            </div>
+          </div>
+
+          <div class="hint-box">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+            <div>يمكنك تصدير سجلاتك ثم رفعها إلى جوجل شيت أو فتحها في Excel. الأعمدة تشمل: الاسم، الإيميل، التاريخ، الحضور، الانصراف، مدة الاستئذان، مدة العمل، نوع العمل.</div>
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label class="field-label">من تاريخ (اختياري)</label>
+              <input id="expFrom" type="date" class="field-input" dir="ltr">
+            </div>
+            <div class="field">
+              <label class="field-label">إلى تاريخ (اختياري)</label>
+              <input id="expTo" type="date" class="field-input" dir="ltr">
+            </div>
+          </div>
+
+          <div class="flex-gap">
+            <button class="btn btn-success" id="btnExportXlsx">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              تصدير إلى Excel
+            </button>
+            <button class="btn btn-ghost" id="btnExportCsv">تصدير إلى CSV</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- SETTINGS PAGE -->
+      <div class="page" data-page="settings">
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">إعدادات موقع العمل</div>
+              <div class="card-subtitle">حدّد إحداثيات موقع العمل ونطاق التسجيل المسموح</div>
+            </div>
+          </div>
+
+          <div class="hint-box">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+            <div>اضغط "استخدام موقعي الحالي" وأنت في موقع العمل، أو أدخل الإحداثيات يدوياً من خرائط جوجل (ضغط مطوّل على الموقع لنسخ الإحداثيات).</div>
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label class="field-label">خط العرض (Latitude)</label>
+              <input id="setLat" type="number" step="0.000001" class="field-input" dir="ltr">
+            </div>
+            <div class="field">
+              <label class="field-label">خط الطول (Longitude)</label>
+              <input id="setLng" type="number" step="0.000001" class="field-input" dir="ltr">
+            </div>
+          </div>
+          <div class="field">
+            <label class="field-label">نصف القطر المسموح (متر)</label>
+            <input id="setRadius" type="number" min="1" max="500" class="field-input">
+            <div class="field-hint">المسافة القصوى من موقع العمل التي يُقبل فيها التسجيل</div>
+          </div>
+
+          <div class="flex-gap">
+            <button class="btn btn-ghost" id="btnUseMyLoc">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg>
+              استخدام موقعي الحالي
+            </button>
+            <button class="btn btn-primary" id="btnSaveLocation">حفظ موقع العمل</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">لوحة الإدارة</div>
+              <div class="card-subtitle">عرض كل المستخدمين والسجلات (محمي بكلمة مرور)</div>
+            </div>
+            <button class="btn btn-primary btn-sm" id="btnAdminOpen">فتح لوحة الإدارة</button>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<!-- ADMIN MODAL -->
+<div class="modal-bg" id="adminModal">
+  <div class="modal">
+    <div id="adminLogin">
+      <h3 class="modal-title">لوحة الإدارة</h3>
+      <p class="modal-subtitle">أدخل كلمة المرور للوصول إلى جميع البيانات</p>
+      <div class="field">
+        <label class="field-label">كلمة المرور</label>
+        <input id="adminPass" type="password" class="field-input" placeholder="••••••••">
+        <div class="field-hint">كلمة المرور الافتراضية: <code style="color:var(--primary)">admin123</code></div>
+      </div>
+      <div class="flex-gap">
+        <button class="btn btn-primary" id="btnAdminLogin">دخول</button>
+        <button class="btn btn-ghost" onclick="closeAdmin()">إلغاء</button>
+      </div>
+    </div>
+
+    <div id="adminPanel" style="display:none">
+      <h3 class="modal-title">لوحة الإدارة</h3>
+      <p class="modal-subtitle">إدارة المستخدمين والسجلات</p>
+
+      <div class="tabs">
+        <button class="tab active" data-atab="users">المستخدمون</button>
+        <button class="tab" data-atab="all-records">كل السجلات</button>
+        <button class="tab" data-atab="security">الأمان</button>
+      </div>
+
+      <div class="tab-panel active" data-apanel="users">
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>الاسم</th><th>الإيميل</th><th>الإجراء</th></tr></thead>
+            <tbody id="usersBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="tab-panel" data-apanel="all-records">
+        <div style="margin-bottom:14px" class="flex-gap">
+          <button class="btn btn-success btn-sm" id="btnAdminExport">تصدير الكل (Excel)</button>
+          <button class="btn btn-danger btn-sm" id="btnClearAll">مسح جميع السجلات</button>
+        </div>
+        <div class="table-wrap" style="max-height:400px">
+          <table>
+            <thead><tr><th>التاريخ</th><th>الاسم</th><th>الحضور</th><th>الانصراف</th><th>مدة العمل</th></tr></thead>
+            <tbody id="allRecordsBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="tab-panel" data-apanel="security">
+        <div class="field">
+          <label class="field-label">كلمة مرور جديدة</label>
+          <input id="setNewPass" type="password" class="field-input" placeholder="اتركها فارغة للاحتفاظ بالحالية">
+        </div>
+        <button class="btn btn-primary" id="btnSavePass">حفظ كلمة المرور</button>
+      </div>
+
+      <div class="divider"></div>
+      <button class="btn btn-ghost btn-block" onclick="closeAdmin()">إغلاق</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-wrap" id="toastWrap"></div>
+
+<script>
+const STORAGE = {
+  USER: 'att_user',
+  USERS: 'att_users',
+  RECORDS: 'att_records',
+  SETTINGS: 'att_settings',
+  DEVICE: 'att_device_id'
+};
+
+const DEFAULT_SETTINGS = {
+  lat: 24.7136,
+  lng: 46.6753,
+  radius: 5,
+  adminPass: 'admin123'
+};
+
+let state = {
+  user: null, settings: null, records: [], users: [],
+  deviceId: null, stream: null, modelLoaded: false,
+  locationOk: false, currentLocation: null, faceDetected: false
+};
+
+const $ = id => document.getElementById(id);
+const fmtTime = d => {
+  if(!d) return '—';
+  return new Date(d).toLocaleTimeString('ar-SA',{hour:'2-digit',minute:'2-digit',hour12:true});
+};
+const fmtFullTime = d => new Date(d).toLocaleString('ar-SA',{hour12:false});
+const fmtDate = d => new Date(d).toLocaleDateString('ar-SA');
+const todayKey = () => new Date().toISOString().slice(0,10);
+const minutesBetween = (a,b) => Math.round((new Date(b)-new Date(a))/60000);
+const fmtMin = m => {
+  if(!m||m<0) return '0د';
+  const h = Math.floor(m/60), mm = m%60;
+  return h>0 ? `${h}س ${mm}د` : `${mm}د`;
+};
+
+function toast(msg,type='success'){
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  const icons = {
+    success:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>',
+    error:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
+    warn:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>'
+  };
+  t.innerHTML = `<div class="toast-icon">${icons[type]||icons.success}</div><div class="toast-msg">${msg}</div>`;
+  $('toastWrap').appendChild(t);
+  setTimeout(()=>{ t.style.opacity='0'; t.style.transform='translateY(-20px)'; t.style.transition='all .3s'; },3000);
+  setTimeout(()=>t.remove(),3400);
+}
+
+function save(key,val){ localStorage.setItem(key,JSON.stringify(val)); }
+function load(key,def=null){
+  try{ const v = localStorage.getItem(key); return v?JSON.parse(v):def; }
+  catch(e){ return def; }
+}
+
+function getDeviceId(){
+  let id = load(STORAGE.DEVICE);
+  if(!id){
+    id = 'dev_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,10);
+    save(STORAGE.DEVICE,id);
+  }
+  return id;
+}
+
+function distance(lat1,lng1,lat2,lng2){
+  const R = 6371000;
+  const toRad = x => x*Math.PI/180;
+  const dLat = toRad(lat2-lat1), dLng = toRad(lng2-lng1);
+  const a = Math.sin(dLat/2)**2 + Math.cos(toRad(lat1))*Math.cos(toRad(lat2))*Math.sin(dLng/2)**2;
+  return R * 2 * Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+}
+
+function setStatus(id,statusClass,text){
+  const el = $(id);
+  el.className = 'status-card '+statusClass;
+  el.querySelector('.status-value').textContent = text;
+}
+
+function initials(name){
+  return name.split(' ').filter(Boolean).slice(0,2).map(p=>p[0]).join('');
+}
+
+function init(){
+  state.deviceId = getDeviceId();
+  state.settings = load(STORAGE.SETTINGS,DEFAULT_SETTINGS);
+  state.users = load(STORAGE.USERS,[]);
+  state.records = load(STORAGE.RECORDS,[]);
+  state.user = load(STORAGE.USER,null);
+
+  if(state.user){
+    const u = state.users.find(x=>x.email===state.user.email);
+    if(!u || u.deviceId !== state.deviceId){
+      state.user = null;
+      localStorage.removeItem(STORAGE.USER);
+    }
+  }
+
+  if(state.user) showApp();
+  else showAuth();
+
+  setupNav();
+  setupAdmin();
+}
+
+function showAuth(){
+  $('authScreen').style.display = 'flex';
+  $('appScreen').style.display = 'none';
+}
+
+function showApp(){
+  $('authScreen').style.display = 'none';
+  $('appScreen').style.display = 'flex';
+  $('userName').textContent = state.user.name;
+  $('userEmail').textContent = state.user.email;
+  $('userAvatar').textContent = initials(state.user.name);
+  $('todayDate').textContent = new Date().toLocaleDateString('ar-SA',{day:'numeric',month:'long',year:'numeric'});
+
+  startCamera();
+  requestLocation();
+  loadModels();
+  renderHome();
+  renderRecords();
+}
+
+function setupNav(){
+  document.querySelectorAll('.nav-item[data-page]').forEach(item=>{
+    item.onclick = ()=>{
+      const page = item.dataset.page;
+      document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+      item.classList.add('active');
+      document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+      document.querySelector(`.page[data-page="${page}"]`).classList.add('active');
+      const titles = {home:'الرئيسية',records:'سجل الحضور',export:'تصدير البيانات',settings:'الإعدادات'};
+      $('pageTitle').textContent = titles[page];
+      if(page==='records') renderRecords();
+      if(page==='settings') loadSettings();
+      $('sidebar').classList.remove('open');
+      $('overlayMask').classList.remove('show');
+    };
+  });
+
+  $('btnMenu').onclick = ()=>{
+    $('sidebar').classList.toggle('open');
+    $('overlayMask').classList.toggle('show');
+  };
+  $('overlayMask').onclick = ()=>{
+    $('sidebar').classList.remove('open');
+    $('overlayMask').classList.remove('show');
+  };
+
+  $('btnLogout').onclick = ()=>{
+    if(!confirm('تسجيل الخروج؟')) return;
+    localStorage.removeItem(STORAGE.USER);
+    location.reload();
+  };
+}
+
+async function loadModels(){
+  const MODEL_URLS = [
+    'https://cdn.jsdelivr.net/gh/justadudewhohacks/face-api.js@master/weights',
+    'https://raw.githubusercontent.com/justadudewhohacks/face-api.js/master/weights',
+    'https://cdn.jsdelivr.net/gh/cgarciagl/face-api.js@master/weights'
+  ];
+
+  for(let i=0; i<MODEL_URLS.length; i++){
+    try{
+      setStatus('stModel','warn',`جارٍ التحميل… (${i+1}/${MODEL_URLS.length})`);
+      await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URLS[i]);
+      state.modelLoaded = true;
+      setStatus('stModel','ok','جاهز');
+      return;
+    } catch(e){ console.warn('فشل التحميل من',MODEL_URLS[i],e); }
+  }
+
+  state.modelLoaded = false;
+  setStatus('stModel','warn','وضع مبسّط');
+  toast('تعذّر تحميل كشف الوجه. تم تفعيل الوضع المبسّط','warn');
+}
+
+function detectMotionFallback(){
+  if(!state.stream) return false;
+  const video = $('video');
+  if(video.readyState !== 4) return false;
+  return video.videoWidth > 0 && !video.paused;
+}
+
+async function detectFace(){
+  if(!state.stream) return false;
+  const video = $('video');
+  if(video.readyState !== 4) return false;
+  if(!state.modelLoaded) return detectMotionFallback();
+  try{
+    const detection = await faceapi.detectSingleFace(video,
+      new faceapi.TinyFaceDetectorOptions({inputSize:224,scoreThreshold:0.5}));
+    return !!detection;
+  } catch(e){ return false; }
+}
+
+async function faceLoop(){
+  if(!state.stream) return;
+  const found = await detectFace();
+  state.faceDetected = found;
+  const cs = $('camStatus');
+  const cw = $('camWrap');
+  if(state.modelLoaded){
+    if(found){
+      cs.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg><span style="color:#10b981">تم رصد الوجه</span>';
+      cw.classList.add('detected');
+    } else {
+      cs.innerHTML = '<span class="cam-spinner"></span><span>اقترب من الكاميرا…</span>';
+      cw.classList.remove('detected');
+    }
+  } else {
+    if(found){
+      cs.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg><span style="color:#10b981">الكاميرا جاهزة (وضع مبسّط)</span>';
+      cw.classList.add('detected');
+    } else {
+      cs.innerHTML = '<span class="cam-spinner"></span><span>جارٍ تشغيل الكاميرا…</span>';
+      cw.classList.remove('detected');
+    }
+  }
+  setTimeout(faceLoop,800);
+}
+
+async function startCamera(){
+  try{
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video:{facingMode:'user',width:{ideal:480},height:{ideal:480}}
+    });
+    state.stream = stream;
+    $('video').srcObject = stream;
+    setStatus('stCam','ok','تعمل');
+    setTimeout(faceLoop,1500);
+  } catch(e){
+    setStatus('stCam','err','رفض الوصول');
+    toast('يرجى السماح بالوصول للكاميرا','error');
+  }
+}
+
+function requestLocation(){
+  if(!navigator.geolocation){
+    setStatus('stLoc','err','غير مدعوم');
+    return;
+  }
+  navigator.geolocation.watchPosition(
+    pos => {
+      state.currentLocation = {lat:pos.coords.latitude,lng:pos.coords.longitude,acc:pos.coords.accuracy};
+      const d = distance(pos.coords.latitude,pos.coords.longitude,state.settings.lat,state.settings.lng);
+      state.locationOk = d <= state.settings.radius;
+      if(state.locationOk){
+        setStatus('stLoc','ok',`داخل النطاق (${Math.round(d)}م)`);
+      } else {
+        setStatus('stLoc','warn',`خارج النطاق (${Math.round(d)}م)`);
+      }
+    },
+    err => setStatus('stLoc','err','رفض الوصول'),
+    {enableHighAccuracy:true,timeout:10000,maximumAge:5000}
+  );
+}
+
+$('btnRegister').onclick = () => {
+  const name = $('regName').value.trim();
+  const email = $('regEmail').value.trim().toLowerCase();
+  if(!name||!email){ toast('يرجى ملء جميع الحقول','error'); return; }
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ toast('بريد إلكتروني غير صحيح','error'); return; }
+
+  const existing = state.users.find(u=>u.email===email);
+  if(existing){
+    if(existing.deviceId === state.deviceId){
+      state.user = existing;
+      save(STORAGE.USER,state.user);
+      toast('مرحباً بعودتك');
+      setTimeout(()=>location.reload(),600);
+      return;
+    } else {
+      toast('هذا الإيميل مسجل من جهاز آخر','error');
+      return;
+    }
+  }
+
+  const deviceUsed = state.users.find(u=>u.deviceId===state.deviceId);
+  if(deviceUsed){
+    toast(`هذا الجهاز مسجل بالفعل لـ ${deviceUsed.email}`,'error');
+    return;
+  }
+
+  const user = {name,email,deviceId:state.deviceId,createdAt:new Date().toISOString()};
+  state.users.push(user);
+  state.user = user;
+  save(STORAGE.USERS,state.users);
+  save(STORAGE.USER,user);
+  toast('تم إنشاء الحساب بنجاح');
+  setTimeout(()=>location.reload(),700);
+};
+
+function getTodayRecord(){
+  return state.records.find(r => r.email===state.user.email && r.date===todayKey());
+}
+
+function preChecks(){
+  if(!state.locationOk){ toast('يجب أن تكون داخل نطاق موقع العمل','error'); return false; }
+  if(!state.faceDetected){ toast('يجب أن يكون وجهك ظاهراً في الكاميرا','error'); return false; }
+  return true;
+}
+
+function captureFaceImage(){
+  const video = $('video');
+  const c = document.createElement('canvas');
+  c.width = video.videoWidth; c.height = video.videoHeight;
+  c.getContext('2d').drawImage(video,0,0);
+  return c.toDataURL('image/jpeg',0.5);
+}
+
+$('btnCheckIn').onclick = () => {
+  if(!preChecks()) return;
+  let rec = getTodayRecord();
+  if(rec && rec.checkIn && !rec.checkOut && !rec.breakActive){
+    toast('أنت مسجل حضور بالفعل','warn'); return;
+  }
+  if(rec && rec.breakActive){
+    toast('لإنهاء الاستئذان استخدم زر "إنهاء استئذان"','warn'); return;
+  }
+  if(!rec){
+    rec = {
+      id:'rec_'+Date.now(),
+      date:todayKey(),
+      email:state.user.email,
+      name:state.user.name,
+      checkIn:new Date().toISOString(),
+      checkOut:null,
+      breaks:[],
+      breakActive:false,
+      workType:$('workType').value.trim(),
+      faceImage:captureFaceImage()
+    };
+    state.records.push(rec);
+    toast('تم تسجيل الحضور بنجاح');
+  } else if(rec.checkOut){
+    toast('سجّلت يومك بالكامل','warn'); return;
+  }
+  save(STORAGE.RECORDS,state.records);
+  renderHome();
+};
+
+$('btnBreakStart').onclick = () => {
+  if(!preChecks()) return;
+  const rec = getTodayRecord();
+  if(!rec || !rec.checkIn){ toast('سجّل الحضور أولاً','error'); return; }
+  if(rec.checkOut){ toast('تم إنهاء يومك بالفعل','warn'); return; }
+  if(rec.breakActive){ toast('لديك استئذان نشط بالفعل','warn'); return; }
+  rec.breaks.push({start:new Date().toISOString(),end:null,reason:$('workType').value.trim()||''});
+  rec.breakActive = true;
+  save(STORAGE.RECORDS,state.records);
+  toast('بدأ الاستئذان. سيُحتسب وقت غيابك');
+  renderHome();
+};
+
+$('btnBreakEnd').onclick = () => {
+  if(!preChecks()) return;
+  const rec = getTodayRecord();
+  if(!rec || !rec.breakActive){ toast('لا يوجد استئذان نشط','error'); return; }
+  const lastBreak = rec.breaks[rec.breaks.length-1];
+  lastBreak.end = new Date().toISOString();
+  rec.breakActive = false;
+  save(STORAGE.RECORDS,state.records);
+  toast('انتهى الاستئذان، أهلاً بعودتك');
+  renderHome();
+};
+
+$('btnCheckOut').onclick = () => {
+  if(!preChecks()) return;
+  const rec = getTodayRecord();
+  if(!rec || !rec.checkIn){ toast('لم تسجل حضوراً اليوم','error'); return; }
+  if(rec.checkOut){ toast('تم تسجيل الانصراف مسبقاً','warn'); return; }
+  if(rec.breakActive){
+    rec.breaks[rec.breaks.length-1].end = new Date().toISOString();
+    rec.breakActive = false;
+  }
+  rec.checkOut = new Date().toISOString();
+  if($('workType').value.trim()) rec.workType = $('workType').value.trim();
+  save(STORAGE.RECORDS,state.records);
+  toast('تم تسجيل الانصراف. إلى اللقاء!');
+  renderHome();
+};
+
+function computeBreakMinutes(rec){
+  if(!rec.breaks) return 0;
+  return rec.breaks.reduce((sum,b)=>{
+    if(b.end) return sum + minutesBetween(b.start,b.end);
+    return sum + minutesBetween(b.start,new Date().toISOString());
+  },0);
+}
+function computeWorkMinutes(rec){
+  if(!rec.checkIn) return 0;
+  const end = rec.checkOut || new Date().toISOString();
+  return minutesBetween(rec.checkIn,end) - computeBreakMinutes(rec);
+}
+function recordStatus(rec){
+  if(!rec) return {text:'لم يبدأ',cls:'badge-gray'};
+  if(rec.checkOut) return {text:'مكتمل',cls:'badge-success'};
+  if(rec.breakActive) return {text:'استئذان',cls:'badge-warning'};
+  if(rec.checkIn) return {text:'يعمل',cls:'badge-info'};
+  return {text:'لم يبدأ',cls:'badge-gray'};
+}
+
+function renderHome(){
+  const rec = getTodayRecord();
+  $('sCheckIn').textContent = rec && rec.checkIn ? fmtTime(rec.checkIn) : '—';
+  $('sBreak').textContent = rec ? fmtMin(computeBreakMinutes(rec)) : '0د';
+  $('sWork').textContent = rec ? fmtMin(computeWorkMinutes(rec)) : '0د';
+
+  let lastStatus = '—';
+  if(rec){
+    if(rec.checkOut) lastStatus = 'انصراف ' + fmtTime(rec.checkOut);
+    else if(rec.breakActive) lastStatus = 'استئذان';
+    else lastStatus = 'داخل الدوام';
+  }
+  $('sLastStatus').textContent = lastStatus;
+
+  const tb = $('todayLogBody');
+  if(!rec){
+    tb.innerHTML = '<tr class="empty-row"><td colspan="3">لا توجد عمليات اليوم</td></tr>';
+    return;
+  }
+  const events = [];
+  if(rec.checkIn) events.push({type:'حضور',time:rec.checkIn,detail:'تسجيل الحضور',cls:'badge-success'});
+  rec.breaks.forEach(b=>{
+    events.push({type:'بدء استئذان',time:b.start,detail:b.reason||'استئذان',cls:'badge-warning'});
+    if(b.end) events.push({type:'عودة من استئذان',time:b.end,detail:`مدة الاستئذان: ${fmtMin(minutesBetween(b.start,b.end))}`,cls:'badge-info'});
+  });
+  if(rec.checkOut) events.push({type:'انصراف',time:rec.checkOut,detail:'تسجيل الانصراف',cls:'badge-danger'});
+
+  tb.innerHTML = events.sort((a,b)=>new Date(a.time)-new Date(b.time)).map(e=>`
+    <tr>
+      <td><span class="badge ${e.cls}">${e.type}</span></td>
+      <td>${fmtTime(e.time)}</td>
+      <td>${e.detail}</td>
+    </tr>
+  `).join('');
+}
+
+function renderRecords(){
+  const my = state.records
+    .filter(r=>r.email===state.user.email)
+    .sort((a,b)=>b.date.localeCompare(a.date));
+  const tb = $('recordsBody');
+  if(my.length===0){
+    tb.innerHTML = '<tr class="empty-row"><td colspan="7">لا توجد سجلات بعد</td></tr>';
+    return;
+  }
+  tb.innerHTML = my.map(r=>{
+    const st = recordStatus(r);
+    return `
+      <tr>
+        <td>${fmtDate(r.date)}</td>
+        <td>${fmtTime(r.checkIn)}</td>
+        <td>${fmtTime(r.checkOut)}</td>
+        <td>${fmtMin(computeBreakMinutes(r))}</td>
+        <td>${fmtMin(computeWorkMinutes(r))}</td>
+        <td>${r.workType||'—'}</td>
+        <td><span class="badge ${st.cls}">${st.text}</span></td>
+      </tr>
+    `;
+  }).join('');
+}
+
+setInterval(()=>{ if(state.user) renderHome(); },30000);
+
+function loadSettings(){
+  $('setLat').value = state.settings.lat;
+  $('setLng').value = state.settings.lng;
+  $('setRadius').value = state.settings.radius;
+}
+
+$('btnUseMyLoc').onclick = ()=>{
+  if(!navigator.geolocation){ toast('المتصفح لا يدعم تحديد الموقع','error'); return; }
+  const btn = $('btnUseMyLoc');
+  btn.disabled = true;
+  const origHtml = btn.innerHTML;
+  btn.innerHTML = '<span class="cam-spinner"></span> جارٍ تحديد الموقع…';
+
+  if(state.currentLocation){
+    $('setLat').value = state.currentLocation.lat.toFixed(6);
+    $('setLng').value = state.currentLocation.lng.toFixed(6);
+    toast(`تم جلب موقعك (دقة: ${Math.round(state.currentLocation.acc)}م)`);
+    btn.disabled = false; btn.innerHTML = origHtml;
+    return;
+  }
+
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      state.currentLocation = {lat:pos.coords.latitude,lng:pos.coords.longitude,acc:pos.coords.accuracy};
+      $('setLat').value = pos.coords.latitude.toFixed(6);
+      $('setLng').value = pos.coords.longitude.toFixed(6);
+      toast(`تم جلب موقعك (دقة: ${Math.round(pos.coords.accuracy)}م)`);
+      btn.disabled = false; btn.innerHTML = origHtml;
+    },
+    err => {
+      btn.disabled = false; btn.innerHTML = origHtml;
+      let msg = 'تعذّر تحديد الموقع';
+      if(err.code === 1) msg = 'تم رفض إذن الموقع، فعّله من إعدادات المتصفح';
+      else if(err.code === 2) msg = 'الموقع غير متاح (تحقق من GPS)';
+      else if(err.code === 3) msg = 'انتهت مهلة تحديد الموقع';
+      toast(msg,'error');
+    },
+    {enableHighAccuracy:true,timeout:15000,maximumAge:0}
+  );
+};
+
+$('btnSaveLocation').onclick = ()=>{
+  const lat = parseFloat($('setLat').value);
+  const lng = parseFloat($('setLng').value);
+  const radius = parseInt($('setRadius').value);
+  if(isNaN(lat)||isNaN(lng)||isNaN(radius)){ toast('قيم غير صحيحة','error'); return; }
+  state.settings.lat = lat;
+  state.settings.lng = lng;
+  state.settings.radius = radius;
+  save(STORAGE.SETTINGS,state.settings);
+  toast('تم حفظ الإعدادات');
+};
+
+function setupAdmin(){
+  $('btnAdminOpen').onclick = ()=>{
+    $('adminModal').classList.add('show');
+    $('adminLogin').style.display = 'block';
+    $('adminPanel').style.display = 'none';
+    $('adminPass').value = '';
+  };
+
+  $('btnAdminLogin').onclick = ()=>{
+    if($('adminPass').value !== state.settings.adminPass){
+      toast('كلمة مرور خاطئة','error'); return;
+    }
+    $('adminLogin').style.display = 'none';
+    $('adminPanel').style.display = 'block';
+    renderUsers();
+    renderAllRecords();
+  };
+
+  document.querySelectorAll('.tab[data-atab]').forEach(t=>{
+    t.onclick = ()=>{
+      document.querySelectorAll('.tab[data-atab]').forEach(x=>x.classList.remove('active'));
+      document.querySelectorAll('.tab-panel[data-apanel]').forEach(x=>x.classList.remove('active'));
+      t.classList.add('active');
+      document.querySelector(`[data-apanel="${t.dataset.atab}"]`).classList.add('active');
+    };
+  });
+
+  $('btnSavePass').onclick = ()=>{
+    const np = $('setNewPass').value.trim();
+    if(!np){ toast('أدخل كلمة مرور جديدة','warn'); return; }
+    if(np.length<4){ toast('كلمة المرور قصيرة جداً','error'); return; }
+    state.settings.adminPass = np;
+    save(STORAGE.SETTINGS,state.settings);
+    $('setNewPass').value = '';
+    toast('تم تحديث كلمة المرور');
+  };
+
+  $('btnAdminExport').onclick = ()=> exportAll();
+  $('btnClearAll').onclick = ()=>{
+    if(!confirm('حذف جميع السجلات؟ لا يمكن التراجع.')) return;
+    state.records = [];
+    save(STORAGE.RECORDS,state.records);
+    renderAllRecords();
+    renderHome();
+    renderRecords();
+    toast('تم مسح السجلات');
+  };
+}
+window.closeAdmin = ()=> $('adminModal').classList.remove('show');
+
+function renderUsers(){
+  const tb = $('usersBody');
+  if(state.users.length===0){
+    tb.innerHTML = '<tr class="empty-row"><td colspan="3">لا يوجد مستخدمون</td></tr>'; return;
+  }
+  tb.innerHTML = state.users.map(u=>`
+    <tr>
+      <td>${u.name}</td>
+      <td dir="ltr" style="text-align:right">${u.email}</td>
+      <td><button class="btn btn-danger btn-sm" onclick="removeUser('${u.email}')">حذف</button></td>
+    </tr>
+  `).join('');
+}
+
+window.removeUser = email => {
+  if(!confirm(`حذف المستخدم ${email}؟`)) return;
+  state.users = state.users.filter(u=>u.email!==email);
+  save(STORAGE.USERS,state.users);
+  renderUsers();
+  toast('تم الحذف');
+};
+
+function renderAllRecords(){
+  const sorted = [...state.records].sort((a,b)=>b.date.localeCompare(a.date));
+  const tb = $('allRecordsBody');
+  if(sorted.length===0){
+    tb.innerHTML = '<tr class="empty-row"><td colspan="5">لا توجد سجلات</td></tr>'; return;
+  }
+  tb.innerHTML = sorted.map(r=>`
+    <tr>
+      <td>${fmtDate(r.date)}</td>
+      <td>${r.name}</td>
+      <td>${fmtTime(r.checkIn)}</td>
+      <td>${fmtTime(r.checkOut)}</td>
+      <td>${fmtMin(computeWorkMinutes(r))}</td>
+    </tr>
+  `).join('');
+}
+
+function exportData(filter=null){
+  let recs = state.records;
+  if(filter){
+    if(filter.from) recs = recs.filter(r=>r.date>=filter.from);
+    if(filter.to) recs = recs.filter(r=>r.date<=filter.to);
+    if(filter.email) recs = recs.filter(r=>r.email===filter.email);
+  }
+  return recs.map(r=>({
+    'التاريخ':fmtDate(r.date),
+    'الاسم':r.name,
+    'البريد الإلكتروني':r.email,
+    'وقت الحضور':r.checkIn?fmtFullTime(r.checkIn):'',
+    'وقت الانصراف':r.checkOut?fmtFullTime(r.checkOut):'',
+    'مدة الاستئذان (دقيقة)':computeBreakMinutes(r),
+    'مدة الاستئذان':fmtMin(computeBreakMinutes(r)),
+    'مدة العمل (دقيقة)':computeWorkMinutes(r),
+    'مدة العمل':fmtMin(computeWorkMinutes(r)),
+    'نوع العمل':r.workType||''
+  }));
+}
+
+function downloadXlsx(data,filename){
+  if(data.length===0){ toast('لا توجد بيانات للتصدير','warn'); return; }
+  const ws = XLSX.utils.json_to_sheet(data);
+  ws['!cols'] = [{wch:12},{wch:20},{wch:25},{wch:20},{wch:20},{wch:12},{wch:12},{wch:12},{wch:12},{wch:30}];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,'الحضور');
+  XLSX.writeFile(wb,filename);
+  toast('تم تصدير الملف');
+}
+
+function downloadCsv(data,filename){
+  if(data.length===0){ toast('لا توجد بيانات','warn'); return; }
+  const headers = Object.keys(data[0]);
+  const csv = '\ufeff' + headers.join(',')+'\n' +
+    data.map(r=>headers.map(h=>`"${(r[h]||'').toString().replace(/"/g,'""')}"`).join(',')).join('\n');
+  const blob = new Blob([csv],{type:'text/csv;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  toast('تم التصدير');
+}
+
+$('btnExportXlsx').onclick = ()=>{
+  const filter = {email:state.user.email,from:$('expFrom').value,to:$('expTo').value};
+  downloadXlsx(exportData(filter),`attendance_${state.user.email}_${todayKey()}.xlsx`);
+};
+$('btnExportCsv').onclick = ()=>{
+  const filter = {email:state.user.email,from:$('expFrom').value,to:$('expTo').value};
+  downloadCsv(exportData(filter),`attendance_${state.user.email}_${todayKey()}.csv`);
+};
+function exportAll(){
+  downloadXlsx(exportData(),`attendance_all_${todayKey()}.xlsx`);
+}
+
+init();
+</script>
+</body>
+</html>
